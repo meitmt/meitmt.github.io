@@ -7,6 +7,7 @@
 <meta name="description" content="Teng Mei (梅腾), M.S. student at the University of Tokyo and research assistant at CUHK-Shenzhen, working on on-device LLM inference systems: scheduling on unified-memory edge SoCs, speculative decoding and llama.cpp.">
 <meta name="author" content="Teng Mei">
 <meta name="google-site-verification" content="Wjy6hTfP0TYwuaT-Y9Ap-YwKLWkFgmPwDNciBoadez4">
+<meta name="theme-color" content="#1c2027">
 <link rel="canonical" href="https://meitmt.github.io/">
 <meta property="og:type" content="profile">
 <meta property="og:title" content="Teng Mei (梅腾)">
@@ -23,172 +24,814 @@
 </script>
 <style>
   :root {
-    --bg: #ffffff; --fg: #1f1f1d; --muted: #6b6b66; --rule: #e3e3df; --accent: #1f5f8b; --tag: #8a5a1c;
-    --todo-bg: #fff6e0; --todo-fg: #7a5a12;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #1a1a19; --fg: #e8e8e4; --muted: #a2a29c; --rule: #33332f; --accent: #8cc1e8; --tag: #e0b072;
-            --todo-bg: #3a3220; --todo-fg: #e9cf8f; }
+    --bg: #1c2027; --panel: #2a303a; --panel2: #323945; --line: #4a5260;
+    --ink: #e2ddd0; --muted: #9ca2aa; --gold: #cdae6e; --sage: #8fae8a; --blue: #8fabc6;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-         font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 56px 20px 40px; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  h1 { font-size: 34px; line-height: 1.2; margin: 6px 0 12px; }
-  h2 { font-size: 19px; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
-  .links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; }
-  .todo { background: var(--todo-bg); color: var(--todo-fg); border-radius: 6px; padding: 10px 14px; font-size: 14px; }
-  ul.plain { padding-left: 20px; margin: 0; }
-  ul.plain li { margin: 3px 0; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink);
+         font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial,
+               "PingFang SC", "Hiragino Sans", "Microsoft YaHei", sans-serif; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  svg { display: block; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .px { display: inline-block; line-height: 0; vertical-align: middle; }
+  /* stepped "pixel" frame */
+  .box { background: var(--panel);
+         box-shadow: 0 -4px 0 var(--line), 0 4px 0 var(--line), -4px 0 0 var(--line), 4px 0 0 var(--line); }
+
+  /* ---------- title screen ---------- */
+  #title { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           gap: 20px; padding: 48px 20px; position: relative; overflow: hidden; text-align: center; }
+  .stars { position: absolute; inset: 0; pointer-events: none; }
+  .stars i { position: absolute; width: 3px; height: 3px; background: var(--ink); opacity: .18; }
+  #title h1 { margin: 0; color: var(--gold); }
+  .zh { margin: -8px 0 0; color: var(--muted); letter-spacing: .4em; padding-left: .4em; }
+  .sub { color: var(--sage); }
+  .bob { animation: bob 1.4s steps(1) infinite; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .dialog { width: min(640px, 100%); padding: 18px 22px 22px; text-align: left; position: relative; margin-top: 6px; }
+  .dialog .name { position: absolute; top: -18px; left: 16px; background: var(--panel2); padding: 6px 8px;
+                  color: var(--gold); box-shadow: 0 0 0 3px var(--line); }
+  .dialog p { margin: 8px 0 0; min-height: 5em; }
+  .dialog .more { position: absolute; right: 16px; bottom: 10px; color: var(--gold); font-size: 12px;
+                  animation: blink 1.6s steps(1) infinite; }
+  .menu { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 6px; }
+  .menu button { background: none; border: 0; color: var(--muted); cursor: pointer; display: flex; align-items: center;
+                 gap: 14px; padding: 6px 10px; }
+  .menu .cur { visibility: hidden; color: var(--gold); }
+  .menu button.on { color: var(--ink); }
+  .menu button.on .cur { visibility: visible; }
+  .menu button.on .lab { animation: blink 1.8s steps(1) infinite; }
+  .menu button:focus-visible { outline: 2px dashed var(--gold); outline-offset: 4px; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .skip { font-size: 13px; color: var(--muted); margin: 0; }
+  @media (hover: none) { .skip { display: none; } }
+
+  /* ---------- stage map ---------- */
+  #map { max-width: 1040px; min-height: 100vh; margin: 0 auto; padding: 24px 20px 32px; display: flex; flex-direction: column; }
+  #map footer { margin-top: auto; padding-top: 36px; }
+  .scenery { position: absolute; left: 0; right: 0; top: 0; bottom: 46px; z-index: 0; pointer-events: none; overflow: hidden; }
+  .scenery svg { width: 100%; height: 100%; }
+  .hud { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+         padding: 12px 16px; margin: 4px 4px 8px; }
+  .hud .who { color: var(--gold); }
+  .hud .right { display: flex; gap: 12px; flex-wrap: wrap; }
+  .hud .stats { display: flex; align-items: center; gap: 8px; color: var(--ink); margin-right: auto; margin-left: 18px; }
+  .hud .stats.all { color: var(--gold); }
+  .block, .coin-pop { position: absolute; z-index: 2; pointer-events: none; }
+  .coin-pop { z-index: 3; }
+  .cloud { position: absolute; left: 0; animation: drift linear infinite; }
+  @keyframes drift { from { transform: translateX(-120px); } to { transform: translateX(1160px); } }
+  .toast { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 20; padding: 12px 16px;
+           color: var(--gold); max-width: calc(100vw - 32px); }
+  .tbtn { background: var(--panel2); color: var(--ink); border: 0; cursor: pointer; padding: 8px 10px; font: inherit;
+          box-shadow: 0 -2px 0 var(--line), 0 2px 0 var(--line), -2px 0 0 var(--line), 2px 0 0 var(--line); }
+  .tbtn:hover, .tbtn:focus-visible { color: var(--gold); outline: none; background: #3a4250; }
+  .world { position: relative; padding: 190px 16px 0; margin: 6vh 4px 0; }
+  .track { display: flex; justify-content: space-between; position: relative; z-index: 1; }
+  .track::before { content: ""; position: absolute; left: 48px; right: 48px; top: 36px; z-index: -1;
+                   border-top: 4px dotted var(--line); }
+  .node { background: none; border: 0; color: var(--muted); cursor: pointer; display: flex; flex-direction: column;
+          align-items: center; gap: 10px; padding: 4px; font: inherit; }
+  .node .icon { padding: 4px; background: var(--bg); }
+  .node.sel { color: var(--gold); }
+  .node.sel .icon { animation: bob 1.4s steps(1) infinite; }
+  .node:focus-visible { outline: 2px dashed var(--gold); outline-offset: 4px; }
+  /* the hero moves with transforms only, so the browser never re-lays out the page while it walks */
+  #hero { position: absolute; left: 0; top: 0; z-index: 2; will-change: transform;
+          transition: transform .32s cubic-bezier(.3, .7, .3, 1); }
+  #hero .body { display: block; will-change: transform; }
+  #hero .f1, #hero.step .f0 { display: none; }
+  #hero.step .f1 { display: block; }
+  .cloud, .coin-pop, .block { will-change: transform; }
+  #hero, .block, .coin-pop, .cloud {
+          pointer-events: none; }
+  .ground { height: 46px; margin-top: 18px; position: relative; z-index: 1; background-color: #2b313b;
+            background-image: linear-gradient(#5d7459 0 6px, transparent 6px),
+                              linear-gradient(90deg, #22262e 3px, transparent 3px),
+                              linear-gradient(#22262e 3px, transparent 3px);
+            background-size: 100% 100%, 36px 20px, 36px 20px; background-position: 0 0, 0 6px, 0 6px; }
+  #preview { margin: 30px 4px 0; padding: 16px 20px; min-height: 92px; }
+  #preview .st { color: var(--gold); margin-bottom: 8px; }
+  #preview p { margin: 0; color: var(--ink); }
+  .hint { color: var(--muted); font-size: 14px; text-align: center; margin-top: 22px; }
+  kbd { font: 12px/1 ui-monospace, Consolas, monospace; border: 1px solid var(--line); padding: 2px 5px; }
+
+  /* ---------- stage panels: drop down under the map ---------- */
+  /* opening only fades and slides (opacity + transform), which the GPU handles without re-laying out the page */
+  .drop { display: none; }
+  .drop.open, body.text .drop { display: block; }
+  .drop.open { animation: dropIn .24s cubic-bezier(.2, .8, .2, 1); }
+  .drop.closing { display: block; animation: dropOut .16s ease-in forwards; }
+  @keyframes dropIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+  @keyframes dropOut { to { opacity: 0; transform: translateY(-8px); } }
+  .drop-pad { padding: 26px 4px 6px; }
+  .panel { position: relative; padding: 22px 26px 26px; }
+  .panel::before { content: ""; position: absolute; top: -20px; left: var(--nx, 40px);
+                   border: 8px solid transparent; border-bottom-color: var(--line); }
+  .panel:focus { outline: none; }
+  body.has-open #preview, body.has-open .hint { display: none; }
+  .node.opened .icon { box-shadow: 0 0 0 3px var(--gold); }
+  .panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .panel h2 { margin: 0; color: var(--gold); line-height: 0; }
+  .panel .stage { color: var(--muted); font-size: 13px; letter-spacing: .12em; margin-top: 10px; }
+  .panel h3 { font-size: 15px; color: var(--sage); margin: 22px 0 8px; }
+  .panel ul { padding-left: 20px; margin: 0; }
+  .panel li { margin: 4px 0; }
+  .entry { margin: 0 0 20px; padding-left: 14px; border-left: 4px solid var(--line); }
+  .entry .t { font-weight: 600; }
+  .entry .a, .entry .v { color: var(--muted); font-size: 15px; }
+  .entry .d { font-size: 15px; margin-top: 2px; }
+  .me { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--gold); border: 1px solid var(--gold);
+         padding: 0 6px; margin-right: 6px; vertical-align: 1px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+  .pbtn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel2);
+          color: var(--ink); text-decoration: none;
+          box-shadow: 0 -2px 0 var(--line), 0 2px 0 var(--line), -2px 0 0 var(--line), 2px 0 0 var(--line); }
+  .pbtn::before { content: ""; border-left: 6px solid currentColor; border-top: 5px solid transparent;
+                  border-bottom: 5px solid transparent; }
+  .pbtn:hover, .pbtn:focus-visible { color: var(--gold); background: #3a4250; outline: none; }
   .rows { display: grid; grid-template-columns: 112px 1fr; gap: 8px 16px; }
-  .rows .d { color: var(--muted); font-size: 14px; padding-top: 2px; white-space: nowrap; }
-  .item { margin: 0 0 16px; }
-  .item .t { font-weight: 600; }
-  .item .a, .item .v { color: var(--muted); font-size: 15px; }
-  .item .x { font-size: 14px; margin-top: 2px; }
-  .item .x a + a::before { content: "·"; color: var(--muted); margin: 0 8px; }
-  .me { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-  .card { display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: start; margin: 0 0 22px; }
-  .card .thumb { width: 200px; aspect-ratio: 16 / 11; object-fit: contain; background: #fff; border: 1px solid var(--rule);
-                 border-radius: 6px; padding: 4px; }
-  .card .item { margin: 0; }
-  .badge { display: inline-block; font-size: 12px; font-weight: 600; color: var(--tag); border: 1px solid var(--tag);
-           border-radius: 4px; padding: 0 6px; margin-right: 6px; vertical-align: 1px; }
-  footer { color: var(--muted); font-size: 13px; margin-top: 48px; padding-top: 14px; border-top: 1px solid var(--rule); }
-  @media (max-width: 560px) {
-    main { padding-top: 36px; }
-    h1 { font-size: 28px; }
+  .rows .dt { color: var(--muted); font-size: 14px; padding-top: 2px; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 36px; }
+
+  /* ---------- plain-text mode ---------- */
+  body.text #title, body.text .world, body.text #preview, body.text .hint { display: none !important; }
+  body.text #map[hidden] { display: block !important; }
+  body.text .drop { animation: none; }
+  body.text .drop-pad { padding-top: 32px; }
+  body.text .panel::before, body.text .panel .close { display: none; }
+
+  @media (max-width: 720px) {
+    .track { display: grid; grid-template-columns: repeat(2, 1fr); row-gap: 84px; justify-items: center; }
+    .track::before, .scenery, .block { display: none; }
+    .hud .stats { margin-left: 0; }
+    .world { padding-top: 96px; margin-top: 12px; }
     .rows { grid-template-columns: 1fr; gap: 0; }
-    .rows .d { padding-top: 10px; }
-    .card { grid-template-columns: 1fr; gap: 10px; }
-    .card .thumb { width: 100%; max-width: 360px; }
-    .card .nothumb { display: none; }
+    .rows .dt { padding-top: 10px; }
+    .panel { padding: 18px 18px 22px; }
+  }
+  @media (hover: none) { .hint { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { animation: none !important; transition: none !important; }
   }
 </style>
+<noscript><style>
+  #map[hidden] { display: block !important; } .world, #preview, .hint, #title .start { display: none; }
+  .panel { margin: 32px 0; }
+</style></noscript>
 </head>
 <body>
-<main>
 
-<h1>Teng Mei</h1>
-
-<p>Hi, I'm Teng Mei (梅腾), a master's student at the University of Tokyo, advised by Prof. Ken Takeuchi.
-  I'm also a research assistant at the Semantic NetSys Lab, School of Data Science, The Chinese University of
-  Hong Kong, Shenzhen, advised by Prof. Yunming Xiao.</p>
-
-<div class="links">
-  <a href="mailto:mei347957756@gmail.com">Email</a>
-  <a href="https://github.com/meitmt">GitHub</a>
-  <a href="https://huggingface.co/meit-ut">Hugging Face</a>
-</div>
-
-<h2>Research Interests</h2>
-<ul class="plain">
-  <li>On-device LLM and VLM inference on unified-memory edge SoCs (NVIDIA Jetson, Snapdragon)</li>
-  <li>Memory- and bandwidth-aware scheduling of LLMs alongside real-time workloads</li>
-  <li>Speculative decoding and quantization for edge deployment</li>
-  <li>Heterogeneous CPU / GPU / NPU execution, llama.cpp internals</li>
-</ul>
-<p><b>[Open to Collaboration]:</b> I am interested in collaborations. Please
-  <a href="mailto:mei347957756@gmail.com">email me</a> with a brief description of the project or topic.</p>
-
-<h2>News</h2>
-<div class="rows">
-  <div class="d">Nov 2026</div>
-  <div>My CUDA optimization for Jetson Orin was merged into llama.cpp
-    (<a href="https://github.com/ggml-org/llama.cpp/pull/31268">#31268</a>, release
-    <a href="https://github.com/ggml-org/llama.cpp/releases/tag/b12564">b12564</a>) and listed in the
-    <a href="https://github.com/ggml-org/ggml/pull/1699">ggml v1.1.0 release notes</a>: 15–34% faster single-batch
-    decoding on Jetson Orin Nano for Q4_K_M and Q4_0 models.</div>
-  <div class="d">Oct 2026</div>
-  <div>Posted two preprints on arXiv: <a href="https://arxiv.org/abs/2610.37307">EdgePace</a>, on deadline- and
-    freshness-aware LLM scheduling on unified-memory platforms, and
-    <a href="https://arxiv.org/abs/2610.36595">Learning to Formalize</a>.</div>
-  <div class="d">Oct 2026</div>
-  <div>Released <a href="https://github.com/meitmt/EdgeSpecQ">EdgeSpecQ</a> and edge DSpark drafters for
-    LFM2.5-VL on <a href="https://huggingface.co/meit-ut/LFM2.5-VL-3B-DSpark-Edge-GGUF">Hugging Face</a>.</div>
-  <div class="d">Sep 2026</div>
-  <div>Presented MCSched at APSys '26 in Bangkok.</div>
-  <div class="d">Apr 2026</div>
-  <div>Started my M.S. at the University of Tokyo.</div>
-  <div class="d">Dec 2025</div>
-  <div>Joined CUHK-Shenzhen as a research assistant.</div>
-</div>
-
-<h2>Publications</h2>
-<div class="card">
-  <img class="thumb" src="images/mcsched.png" alt="MCSched overview: robotics and LLM execution share the memory controller of a Jetson's unified memory">
-  <div class="item">
-    <div class="t">MCSched: Memory-Controller-Aware Scheduling for Embodied LLM Workloads on NVIDIA Jetson</div>
-    <div class="a"><span class="me">Teng Mei</span>, Chengxuan Pei, Marco Canini, Yunming Xiao</div>
-    <div class="v"><span class="badge">APSys '26</span>ACM SIGOPS Asia-Pacific Workshop on Systems</div>
-    <div class="v">Real-time robotics tasks and LLM inference share one memory controller on a Jetson; scheduling with
-      memory-pressure and deadline feedback cuts sensor deadline misses by up to 83% while keeping LLM speed.</div>
-    <div class="x"><a href="https://mcanini.github.io/papers/mcsched.apsys26.pdf">PDF</a></div>
+<!-- ================= TITLE SCREEN ================= -->
+<div id="title">
+  <div class="stars" aria-hidden="true"></div>
+  <h1><span data-px="TENG MEI" data-scale="8" data-fit>Teng Mei</span></h1>
+  <p class="zh">梅腾</p>
+  <div class="sub"><span data-px="ON-DEVICE LLM INFERENCE" data-scale="2">On-device LLM inference</span></div>
+  <div class="bob" aria-hidden="true"><span data-sprite="bot" data-scale="5"></span></div>
+  <div class="dialog box">
+    <div class="name"><span data-px="HELLO!" data-scale="2">Hello!</span></div>
+    <p id="typer">I'm Teng Mei, a master's student at the University of Tokyo and a research assistant at
+      CUHK-Shenzhen. I build systems that let LLMs run on small devices, such as Jetson boards and phones, right next
+      to real-time tasks that share the same memory.</p>
+    <span class="more" hidden aria-hidden="true">&#9660;</span>
   </div>
-</div>
-<div class="card">
-  <div class="nothumb"></div>
-  <div class="item">
-    <div class="t">EdgePace: Deadline- and Freshness-Aware LLM Scheduling on Unified-Memory Platforms</div>
-    <div class="a"><span class="me">Teng Mei</span>*, Chengxuan Pei*, Weijun Wang, Yibo Huang, Jie Wu, Marco Canini,
-      Yunming Xiao (* equal contribution)</div>
-    <div class="v"><span class="badge">arXiv</span>arXiv:2610.37307, 2026</div>
-    <div class="v">A bandwidth-aware runtime that suspends LLM inference at safe points in prefill and decode; on a
-      OnePlus 13 and three Jetsons it cuts foreground deadline misses by 24.1–96.1% while keeping 64.9–98.5% of LLM
-      throughput. On a matched Llama-3.1-8B, it achieves larger miss reductions than a state-of-the-art scheduler on
-      three platforms without regressing under intermittent workloads.</div>
-    <div class="x"><a href="https://arxiv.org/abs/2610.37307">arXiv</a><a href="https://arxiv.org/pdf/2610.37307">PDF</a></div>
+  <div class="menu">
+    <button id="start" class="on"><span class="cur" aria-hidden="true" data-px=">" data-scale="3"></span>
+      <span class="lab" data-px="START GAME" data-scale="3">Start game</span></button>
+    <button id="toText"><span class="cur" aria-hidden="true" data-px=">" data-scale="3"></span>
+      <span class="lab" data-px="TEXT MODE" data-scale="3">Text mode (plain page)</span></button>
   </div>
+  <p class="skip"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> choose &nbsp;·&nbsp; <kbd>Enter</kbd> confirm</p>
 </div>
-<div class="card">
-  <div class="nothumb"></div>
-  <div class="item">
-    <div class="t">Learning to Formalize: Bridging Open-Ended Workloads and Fast Decision Models</div>
-    <div class="a">Chengxuan Pei, Ziyao Wang, <span class="me">Teng Mei</span>, Zhe Li</div>
-    <div class="v"><span class="badge">arXiv</span>arXiv:2610.36595, 2026</div>
-    <div class="x"><a href="https://arxiv.org/abs/2610.36595">arXiv</a><a href="https://arxiv.org/pdf/2610.36595">PDF</a></div>
+
+<!-- ================= STAGE MAP ================= -->
+<div id="map" hidden>
+  <div class="hud box">
+    <span class="who"><span data-px="TENG MEI" data-scale="2">Teng Mei</span></span>
+    <span class="stats" title="Coins: open each stage once to collect them">
+      <span data-sprite="coin" data-scale="3"></span><span id="coins"></span></span>
+    <div class="right">
+      <button class="tbtn" id="soundBtn" aria-pressed="false"><span data-px="SOUND OFF" data-scale="2">Sound off</span></button>
+      <button class="tbtn" id="modeBtn"><span data-px="TEXT MODE" data-scale="2">Text mode</span></button>
+      <button class="tbtn" id="backTitle"><span data-px="TITLE" data-scale="2">Title</span></button>
+    </div>
   </div>
-</div>
-<div class="card">
-  <div class="nothumb"></div>
-  <div class="item">
-    <div class="t">YOLO-UOD: An Underwater Small Object Detector via Improved Efficient Layer Aggregation Network</div>
-    <div class="a">Weiwen Chen, Tingting Zhuang, Yuan-fang Zhang, <span class="me">Teng Mei</span>, Xiaoyu Tang</div>
-    <div class="v"><span class="badge">IET IPR</span>IET Image Processing, 2024</div>
+
+  <div class="world">
+    <div class="scenery" aria-hidden="true"></div>
+    <div class="track">
+      <button class="node" data-open="about" data-desc="Who I am, what I work on, and how to start a collaboration.">
+        <span class="icon" data-sprite="sign" data-scale="5"></span><span data-px="ABOUT" data-scale="2">About</span></button>
+      <button class="node" data-open="news" data-desc="Latest: my llama.cpp CUDA optimization was merged; two preprints on arXiv.">
+        <span class="icon" data-sprite="scroll" data-scale="5"></span><span data-px="NEWS" data-scale="2">News</span></button>
+      <button class="node" data-open="papers" data-desc="Four papers and preprints: MCSched, EdgePace, Learning to Formalize and YOLO-UOD.">
+        <span class="icon" data-sprite="book" data-scale="5"></span><span data-px="PAPERS" data-scale="2">Papers</span></button>
+      <button class="node" data-open="projects" data-desc="EdgeSpecQ (3.2x faster decoding on Jetson) and an upstream llama.cpp contribution.">
+        <span class="icon" data-sprite="chest" data-scale="5"></span><span data-px="PROJECTS" data-scale="2">Projects</span></button>
+      <button class="node" data-open="timeline" data-desc="Education and research positions: UTokyo, CUHK-Shenzhen, SCNU.">
+        <span class="icon" data-sprite="house" data-scale="5"></span><span data-px="TIMELINE" data-scale="2">Timeline</span></button>
+      <button class="node" data-open="contact" data-desc="Email, GitHub and Hugging Face.">
+        <span class="icon" data-sprite="mail" data-scale="5"></span><span data-px="CONTACT" data-scale="2">Contact</span></button>
+    </div>
+    <span id="hero" aria-hidden="true"></span>
+    <div class="ground" aria-hidden="true"></div>
   </div>
-</div>
 
-<h2>Projects</h2>
-<div class="card">
-<img class="thumb" src="images/edgespecq.png" alt="Decode speedup of the official DSpark drafter and of the edge drafters on each device">
-<div class="item">
-  <div class="t">EdgeSpecQ: speculative decoding for LFM2.5-VL on edge devices</div>
-  <div class="v">3.2× faster decoding on an 8 GB Jetson Orin Nano with quantized, reduced-vocabulary DSpark drafters,
-    without retraining; measured on Jetson, a Snapdragon 8 Elite phone and an RTX 5070.</div>
-  <div class="x">
-    <a href="https://github.com/meitmt/EdgeSpecQ">Code</a><a href="https://github.com/meitmt/EdgeSpecQ/blob/main/docs/tech_note.md">Technical note</a><a href="https://huggingface.co/meit-ut/LFM2.5-VL-3B-DSpark-Edge-GGUF">Models</a><a href="https://github.com/ggml-org/llama.cpp/pull/31268">llama.cpp PR (merged)</a>
+  <div id="preview" class="box" aria-live="polite">
+    <div class="st"></div>
+    <p></p>
   </div>
-</div>
+  <p class="hint"><kbd>&larr;</kbd> <kbd>&rarr;</kbd> move &nbsp;·&nbsp; <kbd>Enter</kbd> open or fold &nbsp;·&nbsp;
+    <kbd>Esc</kbd> fold &nbsp;·&nbsp; or just click</p>
+
+  <!-- ================= PANELS (drop down under the map) ================= -->
+
+  <section class="panel box" id="about" tabindex="-1" aria-labelledby="h-about">
+    <header><div><h2 id="h-about"><span data-px="ABOUT" data-scale="3">About</span></h2><div class="stage">STAGE 1</div></div>
+      <button class="tbtn close"><span data-px="X" data-scale="2">Close</span></button></header>
+    <p>Hi, I'm Teng Mei (梅腾), a master's student at the University of Tokyo, advised by Prof. Ken Takeuchi.
+      I'm also a research assistant at the Semantic NetSys Lab, School of Data Science, The Chinese University of
+      Hong Kong, Shenzhen, advised by Prof. Yunming Xiao.</p>
+    <h3>Research interests</h3>
+    <ul>
+      <li>On-device LLM and VLM inference on unified-memory edge SoCs (NVIDIA Jetson, Snapdragon)</li>
+      <li>Memory- and bandwidth-aware scheduling of LLMs alongside real-time workloads</li>
+      <li>Speculative decoding and quantization for edge deployment</li>
+      <li>Heterogeneous CPU / GPU / NPU execution, llama.cpp internals</li>
+    </ul>
+    <h3>Open to collaboration</h3>
+    <p>I am interested in collaborations. Please <a href="mailto:mei347957756@gmail.com">email me</a> with a brief
+      description of the project or topic.</p>
+  </section>
+
+  <section class="panel box" id="news" tabindex="-1" aria-labelledby="h-news">
+    <header><div><h2 id="h-news"><span data-px="NEWS" data-scale="3">News</span></h2><div class="stage">STAGE 2</div></div>
+      <button class="tbtn close"><span data-px="X" data-scale="2">Close</span></button></header>
+    <div class="rows">
+      <div class="dt">Nov 2026</div>
+      <div>My CUDA optimization for Jetson Orin was merged into llama.cpp
+        (<a href="https://github.com/ggml-org/llama.cpp/pull/31268">#31268</a>, release
+        <a href="https://github.com/ggml-org/llama.cpp/releases/tag/b12564">b12564</a>) and listed in the
+        <a href="https://github.com/ggml-org/ggml/pull/1699">ggml v1.1.0 release notes</a>: 15–34% faster single-batch
+        decoding on Jetson Orin Nano for Q4_K_M and Q4_0 models.</div>
+      <div class="dt">Oct 2026</div>
+      <div>Posted two preprints on arXiv: <a href="https://arxiv.org/abs/2610.37307">EdgePace</a>, on deadline- and
+        freshness-aware LLM scheduling on unified-memory platforms, and
+        <a href="https://arxiv.org/abs/2610.36595">Learning to Formalize</a>.</div>
+      <div class="dt">Oct 2026</div>
+      <div>Released <a href="https://github.com/meitmt/EdgeSpecQ">EdgeSpecQ</a> and edge DSpark drafters for
+        LFM2.5-VL on <a href="https://huggingface.co/meit-ut/LFM2.5-VL-3B-DSpark-Edge-GGUF">Hugging Face</a>.</div>
+      <div class="dt">Sep 2026</div>
+      <div>Presented MCSched at APSys '26 in Bangkok.</div>
+      <div class="dt">Apr 2026</div>
+      <div>Started my M.S. at the University of Tokyo.</div>
+      <div class="dt">Dec 2025</div>
+      <div>Joined CUHK-Shenzhen as a research assistant.</div>
+    </div>
+  </section>
+
+  <section class="panel box" id="papers" tabindex="-1" aria-labelledby="h-papers">
+    <header><div><h2 id="h-papers"><span data-px="PAPERS" data-scale="3">Papers</span></h2><div class="stage">STAGE 3</div></div>
+      <button class="tbtn close"><span data-px="X" data-scale="2">Close</span></button></header>
+    <div class="entry">
+      <div class="t">MCSched: Memory-Controller-Aware Scheduling for Embodied LLM Workloads on NVIDIA Jetson</div>
+      <div class="a"><span class="me">Teng Mei</span>, Chengxuan Pei, Marco Canini, Yunming Xiao</div>
+      <div class="v"><span class="tag">APSys '26</span>ACM SIGOPS Asia-Pacific Workshop on Systems</div>
+      <div class="d">Real-time robotics tasks and LLM inference share one memory controller on a Jetson; scheduling with
+        memory-pressure and deadline feedback cuts sensor deadline misses by up to 83% while keeping LLM speed.</div>
+      <div class="btns"><a class="pbtn" href="https://mcanini.github.io/papers/mcsched.apsys26.pdf" data-px="PDF">PDF</a></div>
+    </div>
+    <div class="entry">
+      <div class="t">EdgePace: Deadline- and Freshness-Aware LLM Scheduling on Unified-Memory Platforms</div>
+      <div class="a"><span class="me">Teng Mei</span>*, Chengxuan Pei*, Weijun Wang, Yibo Huang, Jie Wu, Marco Canini,
+        Yunming Xiao (* equal contribution)</div>
+      <div class="v"><span class="tag">arXiv</span>arXiv:2610.37307, 2026</div>
+      <div class="d">A bandwidth-aware runtime that suspends LLM inference at safe points in prefill and decode; on a
+        OnePlus 13 and three Jetsons it cuts foreground deadline misses by 24.1–96.1% while keeping 64.9–98.5% of LLM
+        throughput. On a matched Llama-3.1-8B, it achieves larger miss reductions than a state-of-the-art scheduler on
+        three platforms without regressing under intermittent workloads.</div>
+      <div class="btns"><a class="pbtn" href="https://arxiv.org/abs/2610.37307" data-px="ARXIV">arXiv</a>
+        <a class="pbtn" href="https://arxiv.org/pdf/2610.37307" data-px="PDF">PDF</a></div>
+    </div>
+    <div class="entry">
+      <div class="t">Learning to Formalize: Bridging Open-Ended Workloads and Fast Decision Models</div>
+      <div class="a">Chengxuan Pei, Ziyao Wang, <span class="me">Teng Mei</span>, Zhe Li</div>
+      <div class="v"><span class="tag">arXiv</span>arXiv:2610.36595, 2026</div>
+      <div class="btns"><a class="pbtn" href="https://arxiv.org/abs/2610.36595" data-px="ARXIV">arXiv</a>
+        <a class="pbtn" href="https://arxiv.org/pdf/2610.36595" data-px="PDF">PDF</a></div>
+    </div>
+    <div class="entry">
+      <div class="t">YOLO-UOD: An Underwater Small Object Detector via Improved Efficient Layer Aggregation Network</div>
+      <div class="a">Weiwen Chen, Tingting Zhuang, Yuan-fang Zhang, <span class="me">Teng Mei</span>, Xiaoyu Tang</div>
+      <div class="v"><span class="tag">IET IPR</span>IET Image Processing, 2024</div>
+    </div>
+  </section>
+
+  <section class="panel box" id="projects" tabindex="-1" aria-labelledby="h-projects">
+    <header><div><h2 id="h-projects"><span data-px="PROJECTS" data-scale="3">Projects</span></h2><div class="stage">STAGE 4</div></div>
+      <button class="tbtn close"><span data-px="X" data-scale="2">Close</span></button></header>
+    <div class="entry">
+      <div class="t">EdgeSpecQ: speculative decoding for LFM2.5-VL on edge devices</div>
+      <div class="d">3.2× faster decoding on an 8 GB Jetson Orin Nano with quantized, reduced-vocabulary DSpark drafters,
+        without retraining; measured on Jetson, a Snapdragon 8 Elite phone and an RTX 5070.</div>
+      <div class="btns"><a class="pbtn" href="https://github.com/meitmt/EdgeSpecQ" data-px="CODE">Code</a>
+        <a class="pbtn" href="https://github.com/meitmt/EdgeSpecQ/blob/main/docs/tech_note.md" data-px="TECH NOTE">Technical note</a>
+        <a class="pbtn" href="https://huggingface.co/meit-ut/LFM2.5-VL-3B-DSpark-Edge-GGUF" data-px="MODELS">Models</a></div>
+    </div>
+    <div class="entry">
+      <div class="t">Upstream llama.cpp contribution: faster single-column MMVQ on Jetson Orin</div>
+      <div class="d">A Jetson Orin entry in llama.cpp's CUDA mat-vec parameter table: 15% faster decoding for Q4_K_M and
+        34% for Q4_0 on Orin Nano, with bit-identical perplexity. Merged and listed in the ggml v1.1.0 release notes.</div>
+      <div class="btns"><a class="pbtn" href="https://github.com/ggml-org/llama.cpp/pull/31268" data-px="PULL REQUEST">Pull request</a>
+        <a class="pbtn" href="https://github.com/ggml-org/ggml/pull/1699" data-px="RELEASE NOTES">Release notes</a></div>
+    </div>
+  </section>
+
+  <section class="panel box" id="timeline" tabindex="-1" aria-labelledby="h-timeline">
+    <header><div><h2 id="h-timeline"><span data-px="TIMELINE" data-scale="3">Timeline</span></h2><div class="stage">STAGE 5</div></div>
+      <button class="tbtn close"><span data-px="X" data-scale="2">Close</span></button></header>
+    <h3>Education</h3>
+    <div class="rows">
+      <div class="dt">Apr 2026 – now</div>
+      <div>M.S., Electrical Engineering and Information Systems, The University of Tokyo</div>
+      <div class="dt">2020 – 2024</div>
+      <div>B.Eng., Electronic Information Engineering, South China Normal University</div>
+    </div>
+    <h3>Experience</h3>
+    <div class="rows">
+      <div class="dt">Dec 2025 – now</div>
+      <div>Research Assistant, The Chinese University of Hong Kong, Shenzhen (advisor: Prof. Yunming Xiao)</div>
+    </div>
+  </section>
+
+  <section class="panel box" id="contact" tabindex="-1" aria-labelledby="h-contact">
+    <header><div><h2 id="h-contact"><span data-px="CONTACT" data-scale="3">Contact</span></h2><div class="stage">STAGE 6</div></div>
+      <button class="tbtn close"><span data-px="X" data-scale="2">Close</span></button></header>
+    <p>The easiest way to reach me is email. I'm happy to talk about on-device LLM systems, Jetson, llama.cpp or
+      possible collaborations.</p>
+    <div class="btns"><a class="pbtn" href="mailto:mei347957756@gmail.com" data-px="EMAIL">Email</a>
+      <a class="pbtn" href="https://github.com/meitmt" data-px="GITHUB">GitHub</a>
+      <a class="pbtn" href="https://huggingface.co/meit-ut" data-px="HUGGING FACE">Hugging Face</a></div>
+  </section>
+
+  <footer>Last updated: December 2026</footer>
 </div>
 
-<h2>Education</h2>
-<div class="rows">
-  <div class="d">Apr 2026 – now</div>
-  <div>M.S., Electrical Engineering and Information Systems, The University of Tokyo</div>
-  <div class="d">2020 – 2024</div>
-  <div>B.Eng., Electronic Information Engineering, South China Normal University</div>
-</div>
+<script>
+(() => {
+  /* ---------- 5x7 bitmap font (original) ---------- */
+  const F = {
+    A:[".###.","#...#","#...#","#####","#...#","#...#","#...#"], B:["####.","#...#","#...#","####.","#...#","#...#","####."],
+    C:[".###.","#...#","#....","#....","#....","#...#",".###."], D:["####.","#...#","#...#","#...#","#...#","#...#","####."],
+    E:["#####","#....","#....","####.","#....","#....","#####"], F:["#####","#....","#....","####.","#....","#....","#...."],
+    G:[".###.","#...#","#....","#.###","#...#","#...#",".####"], H:["#...#","#...#","#...#","#####","#...#","#...#","#...#"],
+    I:[".###.","..#..","..#..","..#..","..#..","..#..",".###."], J:["..###","...#.","...#.","...#.","...#.","#..#.",".##.."],
+    K:["#...#","#..#.","#.#..","##...","#.#..","#..#.","#...#"], L:["#....","#....","#....","#....","#....","#....","#####"],
+    M:["#...#","##.##","#.#.#","#.#.#","#...#","#...#","#...#"], N:["#...#","#...#","##..#","#.#.#","#..##","#...#","#...#"],
+    O:[".###.","#...#","#...#","#...#","#...#","#...#",".###."], P:["####.","#...#","#...#","####.","#....","#....","#...."],
+    Q:[".###.","#...#","#...#","#...#","#.#.#","#..#.",".##.#"], R:["####.","#...#","#...#","####.","#.#..","#..#.","#...#"],
+    S:[".####","#....","#....",".###.","....#","....#","####."], T:["#####","..#..","..#..","..#..","..#..","..#..","..#.."],
+    U:["#...#","#...#","#...#","#...#","#...#","#...#",".###."], V:["#...#","#...#","#...#","#...#","#...#",".#.#.","..#.."],
+    W:["#...#","#...#","#...#","#.#.#","#.#.#","#.#.#",".#.#."], X:["#...#","#...#",".#.#.","..#..",".#.#.","#...#","#...#"],
+    Y:["#...#","#...#",".#.#.","..#..","..#..","..#..","..#.."], Z:["#####","....#","...#.","..#..",".#...","#....","#####"],
+    0:[".###.","#...#","#..##","#.#.#","##..#","#...#",".###."], 1:["..#..",".##..","..#..","..#..","..#..","..#..",".###."],
+    2:[".###.","#...#","....#","...#.","..#..",".#...","#####"], 3:["####.","....#","....#",".###.","....#","....#","####."],
+    4:["...#.","..##.",".#.#.","#..#.","#####","...#.","...#."], 5:["#####","#....","####.","....#","....#","#...#",".###."],
+    6:[".###.","#....","#....","####.","#...#","#...#",".###."], 7:["#####","....#","...#.","..#..",".#...",".#...",".#..."],
+    8:[".###.","#...#","#...#",".###.","#...#","#...#",".###."], 9:[".###.","#...#","#...#",".####","....#","....#",".###."],
+    " ":[".....",".....",".....",".....",".....",".....","....."], ".":[".....",".....",".....",".....",".....",".##..",".##.."],
+    "-":[".....",".....",".....","#####",".....",".....","....."], "!":["..#..","..#..","..#..","..#..","..#..",".....","..#.."],
+    "?":[".###.","#...#","....#","...#.","..#..",".....","..#.."], "'":["..#..","..#..",".#...",".....",".....",".....","....."],
+    "&":[".##..","#..#.","#.#..",".#...","#.#.#","#..#.",".##.#"], ":":[".....",".##..",".##..",".....",".##..",".##..","....."],
+    ">":[".#...","..#..","...#.","....#","...#.","..#..",".#..."], "/":["....#","...#.","...#.","..#..",".#...",".#...","#...."]
+  };
+  function pxText(str, s) {
+    let r = "", x = 0;
+    for (const ch of str.toUpperCase()) {
+      const g = F[ch] || F["?"];
+      for (let y = 0; y < 7; y++) {
+        let run = -1;
+        for (let c = 0; c <= 5; c++) {
+          const on = c < 5 && g[y][c] === "#";
+          if (on && run < 0) run = c;
+          if (!on && run >= 0) { r += `<rect x="${x + run}" y="${y}" width="${c - run}" height="1"/>`; run = -1; }
+        }
+      }
+      x += 6;
+    }
+    const w = x - 1;
+    return `<svg viewBox="0 0 ${w} 7" width="${w * s}" height="${7 * s}" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+  }
 
-<h2>Experience</h2>
-<div class="rows">
-  <div class="d">Dec 2025 – now</div>
-  <div>Research Assistant, The Chinese University of Hong Kong, Shenzhen (advisor: Prof. Yunming Xiao)</div>
-</div>
+  /* ---------- original 12x12 sprites ---------- */
+  const PAL = { d: "#14171c", b: "#7f9cb8", w: "#e2ddd0", k: "#1c2027", p: "#8b929c", y: "#cdae6e", g: "#8fae8a",
+                r: "#a8655a", c: "#8a6a4c", t: "#c4ae86", n: "#5d7459",
+                o: "#7d6236", S: "#7a8394", s: "#59616f", u: "#454b56", e: "#2e3440" };
+  const SPR = {
+    bot:  [".....yy.....",".....dd.....","..dddddddd..","pdbbbbbbbbdp","pdbwkbbwkbdp","pdbwkbbwkbdp",
+           ".dbbbbbbbbd.","pdbbggggbbdp",".dbbbbbbbbd.","..dddddddd..","...d....d...","..dd....dd.."],
+    bot2: [".....yy.....",".....dd.....","..dddddddd..","pdbbbbbbbbdp","pdbwkbbwkbdp","pdbwkbbwkbdp",
+           ".dbbbbbbbbd.","pdbbggggbbdp",".dbbbbbbbbd.","..dddddddd..","....d..d....","...dd..dd..."],
+    sign: ["............",".dddddddddd.",".dttttttttd.",".dtkkkkkktd.",".dttttttttd.",".dtkkkkkttd.",
+           ".dttttttttd.",".dddddddddd.",".....dd.....",".....dd.....",".....dd.....","..nnnnnnnn.."],
+    scroll:["............",".dddddddddd.","dwwwwwwwwwwd",".dwkkkkkkwd.",".dwwwwwwwwd.",".dwkkkkkwwd.",
+           ".dwwwwwwwwd.",".dwkkkkkkwd.",".dwwwwwwwwd.","dwwwwwwwwwwd",".dddddddddd.","............"],
+    book: ["............","..ddddddddd.",".drrrrrrrrd.",".drryyyyrrd.",".drrrrrrrrd.",".drrrrrrrrd.",
+           ".drrrrrrrrd.",".drrrrrrrrd.",".dwwwwwwwwd.",".dddddddddd.","............","............"],
+    chest:["............","............",".dddddddddd.","dccccccccccd","dccccccccccd","dddddyyddddd",
+           "dccccyyccccd","dccccccccccd","dccccccccccd","dddddddddddd","............","............"],
+    house:[".....dd.....","....drrd....","...drrrrd...","..drrrrrrd..",".drrrrrrrrd.","dddddddddddd",
+           ".dwwwwwwwwd.",".dwbbwwddwd.",".dwbbwwdywd.",".dwwwwwddwd.",".dddddddddd.","............"],
+    mail: ["............","............","dddddddddddd","ddwwwwwwwwdd","dwdwwwwwwdwd","dwwdwwwwdwwd",
+           "dwwwdwwdwwwd","dwwwwddwwwwd","dwwwwwwwwwwd","dddddddddddd","............","............"],
+    /* a stone block stamped with a little chip, and a coin */
+    block:["dddddddddd","dSSSSSSSSd","dSssyysssd","dSsyyyyssd","dSsykkyssd","dSsykkyssd","dSsyyyyssd",
+           "dSssyysssd","dSsssssssd","dddddddddd"],
+    coin: ["..oooo..",".oyyyyo.","oyywyyyo","oyywyyyo","oyywyyyo","oyyyyyyo",".oyyyyo.","..oooo.."],
+    cloud:["....eeee........","..eeeeeeee..ee..",".eeeeeeeeeeeeee.","eeeeeeeeeeeeeeee",".eeeeeeeeeeeeee."]
+  };
+  SPR.used = SPR.block.map(r => r.replace(/[yk]/g, "u").replace(/S/g, "s"));
+  /* the secret gold variant of the hero */
+  SPR.gold = SPR.bot.map(r => r.replace(/b/g, "y").replace(/g/g, "w"));
+  SPR.gold2 = SPR.bot2.map(r => r.replace(/b/g, "y").replace(/g/g, "w"));
+  function sprite(name, s) {
+    const rows = SPR[name], W = rows[0].length, H = rows.length; let r = "";
+    /* merge runs of same-colored pixels into one rect: far fewer DOM nodes to paint */
+    rows.forEach((row, y) => {
+      for (let x = 0; x < W;) {
+        let e = x; while (e < W && row[e] === row[x]) e++;
+        if (row[x] !== ".") r += `<rect x="${x}" y="${y}" width="${e - x}" height="1" fill="${PAL[row[x]]}"/>`;
+        x = e;
+      }
+    });
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W * s}" height="${H * s}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+  }
 
-<footer>Last updated: December 2026</footer>
+  /* ---------- render pixel labels and sprites ---------- */
+  function renderPx(root = document) {
+    (root.matches && root.matches("[data-px]") ? [root] : root.querySelectorAll("[data-px]")).forEach(el => {
+      const label = el.dataset.label || el.textContent.trim() || el.dataset.px;
+      el.dataset.label = label;
+      let s = +(el.dataset.scale || 2);
+      if (el.hasAttribute("data-fit")) {
+        const w = el.dataset.px.length * 6 - 1;
+        s = Math.max(3, Math.min(s, Math.floor((window.innerWidth - 48) / w)));
+      }
+      el.innerHTML = pxText(el.dataset.px, s) + (el.getAttribute("aria-hidden") ? "" : `<span class="sr">${label}</span>`);
+      if (!el.classList.contains("pbtn")) el.classList.add("px");
+    });
+  }
+  renderPx();
+  document.querySelectorAll("[data-sprite]").forEach(el => el.innerHTML = sprite(el.dataset.sprite, +el.dataset.scale));
 
-</main>
+  /* a few dim, static stars */
+  const stars = document.querySelector(".stars");
+  for (let i = 0; i < 46; i++) {
+    const s = document.createElement("i");
+    s.style.left = (Math.random() * 100) + "%"; s.style.top = (Math.random() * 100) + "%";
+    stars.appendChild(s);
+  }
+
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const title = document.getElementById("title"), map = document.getElementById("map");
+  const hero = document.getElementById("hero");
+  const world = document.querySelector(".world"), prev = document.getElementById("preview");
+  const nodes = [...document.querySelectorAll(".node")];
+  let sel = 0, openPanel = null;
+
+  /* ---------- typewriter intro ---------- */
+  const typer = document.getElementById("typer"), more = document.querySelector(".dialog .more");
+  const full = typer.textContent.replace(/\s+/g, " ").trim();
+  let ti = 0, timer = null;
+  function finishTyping() { if (timer === "done") return; timer = "done"; typer.textContent = full; more.hidden = false; }
+  if (reduce) finishTyping();
+  else {
+    typer.textContent = "";
+    /* tied to animation frames, so typing stays even and stops cleanly */
+    const t0 = performance.now();
+    const tick = now => {
+      if (timer === "done") return;
+      const n = Math.min(full.length, Math.floor((now - t0) / 22));
+      if (n !== ti) { ti = n; typer.textContent = full.slice(0, n); }
+      if (n >= full.length) finishTyping(); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  document.querySelector(".dialog").addEventListener("click", finishTyping);
+
+  /* ---------- hero (walks between stages) ---------- */
+  /* both walk frames live in the DOM; walking just flips a class instead of rebuilding the SVG */
+  function setHeroSkin(a, b) {
+    hero.innerHTML = `<span class="body"><span class="f0">${sprite(a, 5)}</span><span class="f1">${sprite(b, 5)}</span></span>`;
+  }
+  setHeroSkin("bot", "bot2");
+  const HERO = 60, BLOCK = 40;
+  let heroX = 0, heroY = 0;
+
+  /* background: two layers of stepped hills and a dim moon, drawn once */
+  (function scenery() {
+    const W = 1040, H = 260, step = 8;
+    const layer = (base, amp, f1, f2, ph, color) => {
+      let d = `M0 ${H}`;
+      for (let x = 0; x <= W; x += step) {
+        const y = base - amp * (0.6 * Math.sin(x * f1 + ph) + 0.4 * Math.sin(x * f2 + 2 * ph));
+        const yq = Math.round(y / 4) * 4;
+        d += ` L${x} ${yq} L${x + step} ${yq}`;
+      }
+      return `<path d="${d} L${W} ${H} Z" fill="${color}"/>`;
+    };
+    let moon = "";
+    const M = ["..####..", ".######.", "########", "########", "########", "########", ".######.", "..####.."];
+    M.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === "#") moon += `<rect x="${880 + x * 4}" y="${28 + y * 4}" width="4" height="4"/>`;
+    }));
+    document.querySelector(".scenery").innerHTML =
+      `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">` +
+      `<g fill="#cdae6e" opacity=".35">${moon}</g>` +
+      layer(150, 46, 0.006, 0.017, 0.8, "#232832") + layer(205, 26, 0.011, 0.025, 2.1, "#29303a") + `</svg>`;
+    /* three dim clouds drifting very slowly */
+    [[16, 150, 12], [70, 200, 45], [38, 250, 74]].forEach(([top, secs, pct]) => {
+      const c = document.createElement("div");
+      c.className = "cloud"; c.innerHTML = sprite("cloud", 4); c.style.top = top + "px";
+      if (reduce) c.style.left = pct + "%";
+      else { c.style.animationDuration = secs + "s"; c.style.animationDelay = (-secs * pct / 100) + "s"; }
+      document.querySelector(".scenery").appendChild(c);
+    });
+  })();
+
+  /* ---------- sound: tiny original square-wave blips, off by default ---------- */
+  let soundOn = false, ac = null;
+  function tone(f1, f2, t, dur, type = "square", vol = 0.03) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t);
+    if (f2) o.frequency.linearRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function sfx(name) {
+    if (!soundOn) return;
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const t = ac.currentTime, seq = (fs, gap, dur) => fs.forEach((f, i) => tone(f, 0, t + i * gap, dur));
+    if (name === "jump") tone(300, 620, t, 0.12);
+    if (name === "coin") seq([1046, 1568], 0.07, 0.14);
+    if (name === "bump") tone(170, 110, t, 0.08, "triangle", 0.06);
+    if (name === "fold") seq([784, 523], 0.05, 0.08);
+    if (name === "move") tone(880, 0, t, 0.03, "square", 0.015);
+    if (name === "start") seq([523, 659, 784, 1046], 0.07, 0.09);
+    if (name === "fanfare") seq([784, 988, 1175, 1568, 1175, 1568], 0.09, 0.13);
+    if (name === "secret") seq([659, 784, 988, 1319, 988, 1319], 0.06, 0.08);
+  }
+
+  /* ---------- pop-up message ---------- */
+  function toast(msg) {
+    const t = document.createElement("div");
+    t.className = "toast box"; t.setAttribute("role", "status");
+    t.innerHTML = pxText(msg, 2) + `<span class="sr">${msg}</span>`;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 2800);
+  }
+  let walkT = null;
+  function walk() {
+    if (reduce) return;
+    let f = 0; clearInterval(walkT);
+    walkT = setInterval(() => {
+      hero.classList.toggle("step", ++f % 2 === 1);
+      if (f > 5) { clearInterval(walkT); hero.classList.remove("step"); }
+    }, 60);
+  }
+
+  /* measure every stage once (and again only on resize), so moving between stages reads no layout */
+  let slots = [];
+  function measure() {
+    const w = world.getBoundingClientRect();
+    slots = nodes.map(n => {
+      const r = n.querySelector(".icon").getBoundingClientRect();
+      return { cx: r.left - w.left + r.width / 2, top: r.top - w.top };
+    });
+    blocks.forEach((b, k) => {       /* all reads above, all writes here: no layout thrashing */
+      b.style.left = (slots[k].cx - BLOCK / 2) + "px";
+      b.style.top = (slots[k].top - HERO - 10 - 30 - BLOCK) + "px";
+    });
+    placeHero(true);
+  }
+  function placeHero(instant) {
+    if (!slots.length) return;
+    heroX = slots[sel].cx - HERO / 2; heroY = slots[sel].top - HERO - 10;
+    if (instant) hero.style.transition = "none";
+    hero.style.transform = `translate3d(${heroX}px, ${heroY}px, 0)`;
+    if (instant) { hero.offsetWidth; hero.style.transition = ""; }
+  }
+
+  /* ---------- blocks and coins: the hero bumps a block, a coin pops out ---------- */
+  const blocks = nodes.map(() => {
+    const b = document.createElement("span");
+    b.className = "block"; b.setAttribute("aria-hidden", "true"); b.innerHTML = sprite("block", 4);
+    world.appendChild(b); return b;
+  });
+  const collected = new Set(), coinsEl = document.getElementById("coins"), stats = document.querySelector(".hud .stats");
+  function updateCoins() {
+    const msg = `x ${collected.size}/${nodes.length}`;
+    coinsEl.innerHTML = pxText(msg, 2) + `<span class="sr">${collected.size} of ${nodes.length} coins</span>`;
+    stats.classList.toggle("all", collected.size === nodes.length);
+  }
+  updateCoins();
+  function popCoin(x, y) {
+    const c = document.createElement("span");
+    c.className = "coin-pop"; c.innerHTML = sprite("coin", 4);
+    c.style.left = x + "px"; c.style.top = y + "px"; world.appendChild(c);
+    c.animate([{ transform: "translateY(0) scaleX(1)", opacity: 1, easing: "cubic-bezier(.2, .8, .3, 1)" },
+               { transform: "translateY(-46px) scaleX(.4)", opacity: 1, offset: 0.55, easing: "ease-in" },
+               { transform: "translateY(-30px) scaleX(1)", opacity: 0 }], { duration: 640 })
+     .onfinish = () => c.remove();
+  }
+  function jump(k, delay) {
+    const b = blocks[k], first = !collected.has(k);
+    const reward = () => {
+      if (!first) { sfx("bump"); return; }
+      collected.add(k); b.innerHTML = sprite("used", 4); updateCoins(); sfx("coin");
+      if (collected.size === nodes.length) setTimeout(() => { toast("ALL 6 COINS! THANKS!"); sfx("fanfare"); }, 450);
+    };
+    if (reduce) { reward(); return; }
+    const blockTop = slots[k].top - HERO - 10 - 30 - BLOCK, blockLeft = slots[k].cx - BLOCK / 2;
+    const small = getComputedStyle(b).display === "none";
+    setTimeout(() => {
+      if (small) {                     /* small screens hide the blocks: the coin pops from the hero */
+        if (first) popCoin(heroX + 14, heroY - 34);
+        reward(); return;
+      }
+      sfx("jump");
+      const J = heroY - (blockTop + BLOCK);
+      /* rise fast and slow down, then fall and speed up: a simple gravity curve */
+      hero.firstChild.animate([
+        { transform: "translateY(0)", easing: "cubic-bezier(.15, .6, .35, 1)" },
+        { transform: `translateY(${-J}px)`, offset: 0.42, easing: "cubic-bezier(.55, 0, .85, .4)" },
+        { transform: "translateY(0)" }], { duration: 440 });
+      setTimeout(() => {
+        b.animate([{ transform: "translateY(0)", easing: "ease-out" }, { transform: "translateY(-9px)", easing: "ease-in" },
+                   { transform: "translateY(0)" }], { duration: 200 });
+        if (first) popCoin(blockLeft + 4, blockTop - 34);
+        reward();
+      }, 185);
+    }, delay);
+  }
+
+  function select(i, focus) {
+    const prevSel = sel;
+    sel = (i + nodes.length) % nodes.length;
+    nodes.forEach((n, k) => n.classList.toggle("sel", k === sel));
+    const n = nodes[sel];
+    n._st = n._st || pxText(`STAGE ${sel + 1}: ${n.querySelector("[data-px]").dataset.px}`, 2);
+    prev.querySelector(".st").innerHTML = n._st;
+    prev.querySelector("p").textContent = n.dataset.desc;
+    placeHero();
+    if (prevSel !== sel) walk();
+    if (focus) nodes[sel].focus();
+    return prevSel !== sel;
+  }
+
+  /* ---------- screens and panels ---------- */
+  function start() {
+    finishTyping(); sfx("start");
+    title.hidden = true; map.hidden = false;
+    measure(); select(sel, true);
+  }
+  function toTitle() { closePanel(); map.hidden = true; title.hidden = false; document.getElementById("start").focus(); }
+  /* each panel sits in a collapsible wrapper under the map */
+  document.querySelectorAll(".panel").forEach(p => {
+    const d = document.createElement("div");
+    d.className = "drop";
+    d.innerHTML = '<div class="drop-in"><div class="drop-pad"></div></div>';
+    p.before(d); d.querySelector(".drop-pad").appendChild(p);
+  });
+  nodes.forEach(n => { n.setAttribute("aria-controls", n.dataset.open); n.setAttribute("aria-expanded", "false"); });
+
+  function markOpen(id) {
+    nodes.forEach(n => {
+      const on = n.dataset.open === id;
+      n.classList.toggle("opened", on); n.setAttribute("aria-expanded", on ? "true" : "false");
+    });
+    document.body.classList.toggle("has-open", !!id);
+  }
+  function setNotch() {   /* point the panel's arrow at its stage icon */
+    if (!openPanel) return;
+    const n = nodes.find(x => x.dataset.open === openPanel.id).querySelector(".icon");
+    const r = n.getBoundingClientRect(), pr = openPanel.getBoundingClientRect();
+    openPanel.style.setProperty("--nx", (r.left + r.width / 2 - pr.left - 8) + "px");
+  }
+  /* clicking the open stage folds it up; clicking another swaps */
+  function open(id) {
+    const p = document.getElementById(id);
+    if (!p || document.body.classList.contains("text")) return;
+    if (openPanel === p) { closePanel(); return; }
+    if (openPanel) openPanel.closest(".drop").classList.remove("open", "closing");   /* swap: old one goes at once */
+    openPanel = p;
+    const d = p.closest(".drop");
+    d.classList.remove("closing"); d.classList.add("open");
+    markOpen(id); setNotch();
+    history.replaceState(null, "", "#" + id);
+    /* scroll only if the panel's top would be off screen, on the next frame */
+    requestAnimationFrame(() => {
+      const r = d.getBoundingClientRect();
+      if (r.top > innerHeight - 120) d.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    });
+  }
+  function closePanel() {
+    if (!openPanel) return;
+    const d = openPanel.closest(".drop");
+    d.classList.remove("open");
+    if (!reduce && !document.body.classList.contains("text")) {
+      d.classList.add("closing");
+      d.addEventListener("animationend", () => d.classList.remove("closing"), { once: true });
+    }
+    openPanel = null; markOpen(null);
+    history.replaceState(null, "", location.href.split("#")[0]);
+  }
+  function setText(on) {
+    document.body.classList.toggle("text", on);
+    if (on) { closePanel(); title.hidden = true; map.hidden = false; }
+    const lab = document.querySelector("#modeBtn [data-px]");
+    lab.dataset.px = on ? "GAME MODE" : "TEXT MODE"; lab.dataset.label = on ? "Game mode" : "Text mode";
+    renderPx(lab);
+    if (!on) { measure(); select(sel); }
+  }
+
+  document.getElementById("start").addEventListener("click", start);
+  document.getElementById("backTitle").addEventListener("click", () => { setText(false); toTitle(); });
+  document.getElementById("modeBtn").addEventListener("click", () => setText(!document.body.classList.contains("text")));
+  document.getElementById("toText").addEventListener("click", e => { e.preventDefault(); setText(true); });
+  document.querySelectorAll(".close").forEach(b => b.addEventListener("click", () => {
+    const n = nodes.find(x => openPanel && x.dataset.open === openPanel.id);
+    closePanel(); sfx("fold"); if (n) n.focus({ preventScroll: true });
+  }));
+  nodes.forEach((n, k) => {
+    n.addEventListener("click", () => {
+      const moved = select(k), closing = openPanel && openPanel.id === n.dataset.open;
+      open(n.dataset.open);
+      if (closing) sfx("fold"); else jump(k, moved && !reduce ? 260 : 0);
+    });
+    n.addEventListener("mouseenter", () => { if (!openPanel) select(k); });
+    n.addEventListener("focus", () => { if (sel !== k) select(k); });
+  });
+
+  /* sound toggle */
+  const soundBtn = document.getElementById("soundBtn");
+  soundBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    soundBtn.querySelector("[data-px]").dataset.px = soundOn ? "SOUND ON" : "SOUND OFF";
+    soundBtn.querySelector("[data-px]").dataset.label = soundOn ? "Sound on" : "Sound off";
+    renderPx(soundBtn.querySelector("[data-px]")); sfx("coin");
+  });
+
+  /* title menu with a blinking cursor */
+  const menuBtns = [document.getElementById("start"), document.getElementById("toText")];
+  let menuSel = 0;
+  function setMenu(i) { menuSel = i; menuBtns.forEach((b, k) => b.classList.toggle("on", k === i)); }
+  menuBtns.forEach((b, k) => { b.addEventListener("mouseenter", () => setMenu(k)); b.addEventListener("focus", () => setMenu(k)); });
+
+  /* a well-known cheat code turns the hero gold */
+  const CODE = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+  let codePos = 0;
+  function secret() {
+    setHeroSkin("gold", "gold2");
+    document.querySelector("#title .bob span").innerHTML = sprite("gold", 5);
+    toast("SECRET: GOLD BOT!"); sfx("secret");
+  }
+
+  document.addEventListener("keydown", e => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    codePos = key === CODE[codePos] ? codePos + 1 : (key === CODE[0] ? 1 : 0);
+    if (codePos === CODE.length) { codePos = 0; secret(); }
+
+    if (!title.hidden) {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); setMenu(1 - menuSel); menuBtns[menuSel].focus(); sfx("move"); }
+      if ((e.key === "Enter" || e.key === " ") && !menuBtns.includes(e.target)) { e.preventDefault(); menuBtns[menuSel].click(); }
+      return;
+    }
+    if (document.body.classList.contains("text")) return;
+    if (e.key === "Escape") {
+      if (openPanel) { closePanel(); sfx("fold"); nodes[sel].focus({ preventScroll: true }); } else toTitle();
+      return;
+    }
+    if (e.target.closest && e.target.closest(".panel")) return;   /* arrows inside a panel are left alone */
+    if (e.key === "ArrowRight") { e.preventDefault(); select(sel + 1, true); sfx("move"); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); select(sel - 1, true); sfx("move"); }
+  });
+  let resizeQueued = false;          /* at most one re-measure per frame while the window is resized */
+  window.addEventListener("resize", () => {
+    if (resizeQueued || map.hidden) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => { resizeQueued = false; measure(); setNotch(); });
+  });
+
+  /* deep links such as #papers skip the title screen */
+  const h = location.hash.slice(1), k = nodes.findIndex(n => n.dataset.open === h);
+  if (k >= 0) { title.hidden = true; map.hidden = false; measure(); select(k); placeHero(true); open(h); }
+})();
+</script>
 </body>
 </html>
