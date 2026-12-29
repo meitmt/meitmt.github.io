@@ -154,6 +154,7 @@
   .pbtn::before { content: ""; border-left: 6px solid currentColor; border-top: 5px solid transparent;
                   border-bottom: 5px solid transparent; }
   .pbtn:hover, .pbtn:focus-visible { color: var(--gold); background: #3a4250; outline: none; }
+  .addr { color: var(--gold); user-select: all; word-break: break-all; }
   .rows { display: grid; grid-template-columns: 112px 1fr; gap: 8px 16px; }
   .rows .dt { color: var(--muted); font-size: 14px; padding-top: 2px; }
   footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 36px; }
@@ -374,6 +375,7 @@
       <button class="tbtn close"><span data-px="X" data-scale="2">Close</span></button></header>
     <p>The easiest way to reach me is email. I'm happy to talk about on-device LLM systems, Jetson, llama.cpp or
       possible collaborations.</p>
+    <p class="mailline">Email: <span class="addr">mei347957756@gmail.com</span></p>
     <div class="btns"><a class="pbtn" href="mailto:mei347957756@gmail.com" data-px="EMAIL">Email</a>
       <a class="pbtn" href="https://github.com/meitmt" data-px="GITHUB">GitHub</a>
       <a class="pbtn" href="https://huggingface.co/meit-ut" data-px="HUGGING FACE">Hugging Face</a></div>
@@ -594,6 +596,21 @@
     t.innerHTML = pxText(msg, 2) + `<span class="sr">${msg}</span>`;
     document.body.appendChild(t); setTimeout(() => t.remove(), 2800);
   }
+
+  /* mailto does nothing for visitors without a desktop mail app, so every
+     email link also copies the address and says so; the mail app still opens if there is one */
+  function copyText(s) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(s);
+    const ta = document.createElement("textarea");
+    ta.value = s; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy"); ta.remove();
+    return ok ? Promise.resolve() : Promise.reject();
+  }
+  document.querySelectorAll('a[href^="mailto:"]').forEach(a => a.addEventListener("click", () => {
+    const addr = a.getAttribute("href").slice(7).split("?")[0];
+    copyText(addr).then(() => toast("EMAIL COPIED!"), () => toast("ADDRESS IS IN CONTACT"));
+  }));
   let walkT = null;
   function walk() {
     if (reduce) return;
